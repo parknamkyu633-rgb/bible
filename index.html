@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>한국어 성경 개역한글</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#e94560">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="성경">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<style>
+  :root {
+    --bg: #1a1a2e;
+    --surface: #16213e;
+    --card: #0f3460;
+    --accent: #e94560;
+    --text: #eaeaea;
+    --text-muted: #9a9ab0;
+    --border: #2a2a4a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    overflow: hidden;
+  }
+  body {
+    font-family: 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── SETUP ── */
+  #setup-screen {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+  }
+  .setup-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 40px;
+    max-width: 540px;
+    width: 100%;
+    text-align: center;
+  }
+  .setup-card h2 { font-size: 1.8rem; color: var(--accent); margin-bottom: 10px; }
+  .setup-card .subtitle { color: var(--text-muted); margin-bottom: 24px; line-height: 1.7; font-size: 0.95rem; }
+  .info-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 24px;
+    text-align: left;
+    font-size: 0.88rem;
+    color: var(--text-muted);
+    line-height: 1.9;
+  }
+  .info-box b { color: var(--text); }
+  .error-msg { color: var(--accent); font-size: 0.85rem; margin-top: 12px; display: none; }
+
+  /* ── PROGRESS ── */
+  .progress-wrap {
+    background: var(--border);
+    border-radius: 8px;
+    height: 10px;
+    margin: 16px 0 8px;
+    overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 8px;
+    transition: width 0.3s;
+    width: 0%;
+  }
+  #progress-text { font-size: 0.85rem; color: var(--text-muted); margin-top: 6px; }
+
+  /* ── GLOBAL INPUTS ── */
+  input, select, button {
+    font-family: inherit;
+    font-size: 0.9rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    padding: 8px 13px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(233,69,96,0.2); }
+  button {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: white;
+    cursor: pointer;
+    font-weight: bold;
+    white-space: nowrap;
+  }
+  button:hover { opacity: 0.85; }
+  button.ghost {
+    background: var(--card);
+    border-color: var(--border);
+    color: var(--text);
+    font-weight: normal;
+  }
+  button.ghost:hover { border-color: var(--accent); }
+
+  /* ── HEADER ── */
+  header {
+    display: none;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 18px;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo { font-size: 1.25rem; font-weight: bold; color: var(--accent); white-space: nowrap; }
+  .logo span { color: var(--text); font-weight: normal; }
+  .hc { display: flex; gap: 8px; flex: 1; align-items: center; flex-wrap: wrap; }
+  #search-box { flex: 1; min-width: 150px; }
+  .font-btn {
+    width: 32px; height: 32px; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: bold;
+    background: var(--card); border-color: var(--border); color: var(--text);
+  }
+  #version-label {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 8px;
+    white-space: nowrap;
+  }
+
+  /* ── APP LAYOUT ── */
+  #app { display: none; flex: 1; overflow: hidden; }
+
+  .sidebar {
+    width: 230px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .sidebar-tabs { display: flex; border-bottom: 1px solid var(--border); }
+  .stab {
+    flex: 1; padding: 9px 4px;
+    font-size: 0.82rem; background: none; border: none; border-radius: 0;
+    color: var(--text-muted); border-bottom: 2px solid transparent;
+  }
+  .stab.active { color: var(--accent); border-bottom-color: var(--accent); background: none; }
+  .stab:hover { color: var(--text); }
+
+  #books-panel { flex: 1; overflow-y: auto; padding: 4px; }
+  #chapters-panel { flex: 1; overflow-y: auto; display: none; }
+
+  .testament-label {
+    font-size: 0.68rem; text-transform: uppercase;
+    letter-spacing: 0.08em; color: var(--text-muted);
+    padding: 8px 10px 3px;
+  }
+  .book-item {
+    padding: 7px 11px; border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .book-ko { font-size: 0.88rem; display: block; }
+  .book-en { font-size: 0.72rem; color: var(--text-muted); display: block; margin-top: 1px; }
+  .book-item.active .book-en { color: rgba(255,255,255,0.7); }
+  .book-item:hover { background: var(--border); }
+  .book-item.active { background: var(--accent); color: white; }
+
+  .ch-book-header {
+    padding: 10px 14px; font-size: 0.85rem;
+    color: var(--text-muted); border-bottom: 1px solid var(--border);
+  }
+  .chapter-grid {
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    gap: 4px; padding: 8px;
+  }
+  .ch-btn {
+    aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+    border-radius: 6px; cursor: pointer; font-size: 0.85rem;
+    background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    padding: 0; transition: background 0.15s;
+  }
+  .ch-btn:hover { background: var(--card); border-color: var(--accent); }
+  .ch-btn.active { background: var(--accent); border-color: var(--accent); color: white; }
+
+  /* ── MAIN PANEL ── */
+  .main-panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  #chapter-panel { display: flex; flex-direction: column; flex: 1; overflow: hidden; }
+  #search-panel { display: none; flex: 1; overflow: hidden; }
+
+  .content-area {
+    flex: 1; overflow-y: auto;
+    padding: 36px 44px;
+    max-width: 820px; margin: 0 auto; width: 100%;
+  }
+  .chapter-title {
+    font-size: 1.45rem; color: var(--accent);
+    margin-bottom: 28px; font-weight: bold;
+    letter-spacing: -0.02em;
+  }
+  .verse-item {
+    display: flex; gap: 12px;
+    margin-bottom: 16px; line-height: 1.9;
+  }
+  .verse-num {
+    color: var(--accent); font-size: 0.72rem; font-weight: bold;
+    min-width: 22px; padding-top: 5px; flex-shrink: 0;
+  }
+  .verse-text { flex: 1; }
+  .verse-en {
+    display: block; margin-top: 4px;
+    font-size: 0.82rem; color: var(--text-muted);
+    font-style: italic; line-height: 1.6;
+    border-left: 2px solid var(--border); padding-left: 8px;
+  }
+  .verse-text mark {
+    background: rgba(233,69,96,0.28); color: var(--text);
+    border-radius: 3px; padding: 0 2px;
+  }
+  .nav-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 40px; border-top: 1px solid var(--border);
+    background: var(--surface); gap: 12px; flex-shrink: 0;
+  }
+  #current-ref { font-size: 0.85rem; color: var(--text-muted); }
+
+  /* ── SEARCH RESULTS ── */
+  #search-panel { flex-direction: column; }
+  #search-results { flex: 1; overflow-y: auto; padding: 24px 40px; }
+  #search-pagination {
+    display: flex; align-items: center; justify-content: center;
+    gap: 16px; padding: 10px 40px;
+    border-top: 1px solid var(--border);
+    background: var(--surface); flex-shrink: 0;
+  }
+  #pg-info { font-size: 0.85rem; color: var(--text-muted); }
+  .search-header {
+    font-size: 1rem; color: var(--text-muted);
+    margin-bottom: 18px; border-bottom: 1px solid var(--border); padding-bottom: 12px;
+  }
+  .result-item {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 16px; margin-bottom: 12px;
+    cursor: pointer; transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .result-item:hover { border-color: var(--accent); box-shadow: 0 2px 14px rgba(233,69,96,0.15); }
+  .result-ref { font-size: 0.78rem; color: var(--accent); font-weight: bold; margin-bottom: 6px; }
+  .result-text { font-size: 0.93rem; line-height: 1.7; }
+  .result-text mark { background: rgba(233,69,96,0.28); color: var(--text); border-radius: 3px; padding: 0 2px; }
+  .no-results { text-align: center; color: var(--text-muted); padding: 60px 20px; font-size: 0.95rem; }
+
+  /* ── LOADING ── */
+  .spinner {
+    display: inline-block; width: 30px; height: 30px;
+    border: 3px solid var(--border); border-top-color: var(--accent);
+    border-radius: 50%; animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-overlay {
+    display: flex; align-items: center; justify-content: center;
+    padding: 60px; flex-direction: column; gap: 14px; color: var(--text-muted);
+  }
+
+  /* ── SCROLLBARS ── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 600px) {
+    .sidebar { width: 180px; }
+    .content-area, #search-results, .nav-row { padding-left: 16px; padding-right: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- SETUP / DOWNLOAD -->
+<div id="setup-screen">
+  <div class="setup-card">
+    <h2>📖 한국어 성경</h2>
+    <p class="subtitle">
+      성경 데이터를 기기에 저장합니다.<br>
+      최초 1회만 다운로드 (약 4MB)하며, 이후 오프라인 사용 가능합니다.
+    </p>
+    <div class="info-box">
+      <b>개역한글 (KRV)</b><br>
+      구약 39권 + 신약 27권 = 총 66권<br>
+      전체 검색 · 오프라인 사용 지원
+    </div>
+    <div id="download-area">
+      <button id="download-btn" style="width:100%;padding:12px;">성경 데이터 다운로드</button>
+    </div>
+    <div id="progress-area" style="display:none;">
+      <div class="progress-wrap"><div class="progress-bar" id="progress-bar"></div></div>
+      <p id="progress-text">다운로드 중...</p>
+    </div>
+    <p class="error-msg" id="error-msg"></p>
+  </div>
+</div>
+
+<!-- HEADER -->
+<header id="main-header">
+  <div class="logo">성경 <span>개역한글</span></div>
+  <div class="hc">
+    <input type="text" id="search-box" placeholder="단어 또는 구절 검색..." />
+    <button id="search-btn">검색</button>
+    <span id="version-label">개역한글</span>
+    <button class="font-btn ghost" id="font-down">가−</button>
+    <button class="font-btn ghost" id="font-up">가+</button>
+    <button class="ghost" id="reset-btn" title="데이터 초기화" style="padding:8px;">⚙</button>
+  </div>
+</header>
+
+<!-- APP -->
+<div id="app">
+  <div class="sidebar">
+    <div class="sidebar-tabs">
+      <button class="stab active" id="tab-books">성경 목록</button>
+      <button class="stab" id="tab-chapters">장 선택</button>
+    </div>
+    <div id="books-panel"></div>
+    <div id="chapters-panel">
+      <div class="ch-book-header">책을 먼저 선택하세요.</div>
+    </div>
+  </div>
+
+  <div class="main-panel">
+    <div id="chapter-panel">
+      <div class="content-area" id="content-area">
+        <div class="loading-overlay"><div class="spinner"></div></div>
+      </div>
+      <div class="nav-row">
+        <button class="ghost" id="prev-ch">← 이전 장</button>
+        <span id="current-ref"></span>
+        <button class="ghost" id="next-ch">다음 장 →</button>
+      </div>
+    </div>
+    <div id="search-panel">
+      <div id="search-results">
+        <div class="no-results">검색어를 입력하고 검색 버튼을 누르세요.</div>
+      </div>
+      <div id="search-pagination" style="display:none;">
+        <button class="ghost" id="pg-prev">← 이전</button>
+        <span id="pg-info"></span>
+        <button class="ghost" id="pg-next">다음 →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const EN_BOOKS = [
+  'Genesis','Exodus','Leviticus','Numbers','Deuteronomy',
+  'Joshua','Judges','Ruth','1 Samuel','2 Samuel',
+  '1 Kings','2 Kings','1 Chronicles','2 Chronicles','Ezra',
+  'Nehemiah','Esther','Job','Psalms','Proverbs',
+  'Ecclesiastes','Song of Solomon','Isaiah','Jeremiah','Lamentations',
+  'Ezekiel','Daniel','Hosea','Joel','Amos',
+  'Obadiah','Jonah','Micah','Nahum','Habakkuk',
+  'Zephaniah','Haggai','Zechariah','Malachi',
+  'Matthew','Mark','Luke','John','Acts',
+  'Romans','1 Corinthians','2 Corinthians','Galatians','Ephesians',
+  'Philippians','Colossians','1 Thessalonians','2 Thessalonians','1 Timothy',
+  '2 Timothy','Titus','Philemon','Hebrews','James',
+  '1 Peter','2 Peter','1 John','2 John','3 John',
+  'Jude','Revelation'
+];
+
+const KO_BOOKS = [
+  '창세기','출애굽기','레위기','민수기','신명기',
+  '여호수아','사사기','룻기','사무엘상','사무엘하',
+  '열왕기상','열왕기하','역대상','역대하','에스라',
+  '느헤미야','에스더','욥기','시편','잠언',
+  '전도서','아가','이사야','예레미야','예레미야애가',
+  '에스겔','다니엘','호세아','요엘','아모스',
+  '오바댜','요나','미가','나훔','하박국',
+  '스바냐','학개','스가랴','말라기',
+  '마태복음','마가복음','누가복음','요한복음','사도행전',
+  '로마서','고린도전서','고린도후서','갈라디아서','에베소서',
+  '빌립보서','골로새서','데살로니가전서','데살로니가후서','디모데전서',
+  '디모데후서','디도서','빌레몬서','히브리서','야고보서',
+  '베드로전서','베드로후서','요한일서','요한이서','요한삼서',
+  '유다서','요한계시록'
+];
+
+const DB_NAME = 'KoreanBibleDB';
+const DB_VER = 2;
+const STORE = 'bibleData';
+const BIBLE_URL = 'https://raw.githubusercontent.com/thiagobodruk/bible/master/json/ko_ko.json';
+const BIBLE_EN_URL = 'https://raw.githubusercontent.com/thiagobodruk/bible/master/json/en_kjv.json';
+const OT_COUNT = 39;
+
+let db = null;
+let bibleData = [];   // [{name, abbrev, chapters: [[v,v,...], ...]}, ...]
+let searchIndex = []; // [{bookIdx, chapterIdx, verseIdx, bookName, text}]
+let currentBookIdx = 0;
+let currentChapterIdx = 0;
+let fontSize = parseFloat(localStorage.getItem('fontSize') || '1.05');
+let englishData = [];
+
+const $ = id => document.getElementById(id);
+
+// ── IndexedDB helpers ────────────────────────────────────────────────────────
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VER);
+    req.onupgradeneeded = e => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE, { keyPath: 'id' });
+    };
+    req.onsuccess = e => resolve(e.target.result);
+    req.onerror = e => reject(e.target.error);
+  });
+}
+function dbGet(key) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readonly');
+    const req = tx.objectStore(STORE).get(key);
+    req.onsuccess = e => resolve(e.target.result);
+    req.onerror = e => reject(e.target.error);
+  });
+}
+function dbPut(value) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const req = tx.objectStore(STORE).put(value);
+    req.onsuccess = () => resolve();
+    req.onerror = e => reject(e.target.error);
+  });
+}
+function dbClear() {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const req = tx.objectStore(STORE).clear();
+    req.onsuccess = () => resolve();
+    req.onerror = e => reject(e.target.error);
+  });
+}
+
+// ── App init ─────────────────────────────────────────────────────────────────
+async function main() {
+  db = await openDB();
+  const stored = await dbGet('bible');
+  if (stored && Array.isArray(stored.data) && stored.data.length === 66) {
+    bibleData = stored.data;
+    buildSearchIndex();
+    const storedEn = await dbGet('bible_en');
+    if (storedEn && Array.isArray(storedEn.data) && storedEn.data.length === 66) {
+      englishData = storedEn.data;
+    }
+    buildSearchIndex();
+    startApp();
+  } else {
+    $('setup-screen').style.display = 'flex';
+    $('download-btn').addEventListener('click', downloadAndStore);
+  }
+}
+
+function showErr(msg) {
+  const el = $('error-msg');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+async function downloadAndStore() {
+  $('download-area').style.display = 'none';
+  $('progress-area').style.display = 'block';
+  $('error-msg').style.display = 'none';
+
+  try {
+    await fetchAndStore(BIBLE_URL, 'bible', '한국어', 0, 45);
+    bibleData = (await dbGet('bible')).data;
+
+    await fetchAndStore(BIBLE_EN_URL, 'bible_en', '영문', 45, 90);
+    englishData = (await dbGet('bible_en')).data;
+
+    $('progress-text').textContent = '저장 완료! 앱을 시작합니다...';
+    $('progress-bar').style.width = '100%';
+
+    buildSearchIndex();
+    setTimeout(startApp, 400);
+  } catch (e) {
+    $('progress-area').style.display = 'none';
+    $('download-area').style.display = 'block';
+    showErr('다운로드 실패: ' + e.message);
+  }
+}
+
+async function fetchAndStore(url, key, label, pctStart, pctEnd) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${label} 서버 오류: ${res.status}`);
+  const total = parseInt(res.headers.get('Content-Length') || '0', 10);
+  const reader = res.body.getReader();
+  const chunks = [];
+  let received = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    received += value.length;
+    if (total) {
+      const pct = pctStart + Math.round((received / total) * (pctEnd - pctStart - 5));
+      $('progress-bar').style.width = pct + '%';
+    }
+    $('progress-text').textContent = `${label} 다운로드 중... ${Math.round(received / 1024)}KB`;
+  }
+  $('progress-text').textContent = `${label} 저장 중...`;
+  $('progress-bar').style.width = (pctEnd - 3) + '%';
+  const data = JSON.parse(await new Blob(chunks).text());
+  await dbPut({ id: key, data });
+}
+
+function buildSearchIndex() {
+  searchIndex = [];
+  bibleData.forEach((book, bookIdx) => {
+    book.chapters.forEach((chapter, chapterIdx) => {
+      chapter.forEach((text, verseIdx) => {
+        const enText = englishData[bookIdx]?.chapters[chapterIdx]?.[verseIdx] || '';
+        searchIndex.push({ bookIdx, chapterIdx, verseIdx, bookName: KO_BOOKS[bookIdx] || book.name, text, enText });
+      });
+    });
+  });
+}
+
+function startApp() {
+  $('setup-screen').style.display = 'none';
+  $('main-header').style.display = 'flex';
+  $('app').style.display = 'flex';
+  renderBooks();
+  selectBook(0);
+  showTab('books');
+  applyFont();
+}
+
+// ── Books ─────────────────────────────────────────────────────────────────────
+function renderBooks() {
+  const panel = $('books-panel');
+  panel.innerHTML = '';
+  bibleData.forEach((book, idx) => {
+    if (idx === 0 || idx === OT_COUNT) {
+      const lbl = document.createElement('div');
+      lbl.className = 'testament-label';
+      lbl.textContent = idx === 0 ? '구약성경 (Old Testament)' : '신약성경 (New Testament)';
+      panel.appendChild(lbl);
+    }
+    const el = document.createElement('div');
+    el.className = 'book-item' + (idx === currentBookIdx ? ' active' : '');
+    el.innerHTML = `<span class="book-ko">${esc(EN_BOOKS[idx] || '')}</span><span class="book-en">${esc(KO_BOOKS[idx] || '')}</span>`;
+    el.dataset.idx = idx;
+    el.addEventListener('click', () => selectBook(idx));
+    panel.appendChild(el);
+  });
+}
+
+function selectBook(bookIdx) {
+  currentBookIdx = bookIdx;
+  currentChapterIdx = 0;
+  document.querySelectorAll('.book-item').forEach(el =>
+    el.classList.toggle('active', parseInt(el.dataset.idx) === bookIdx)
+  );
+  showTab('chapters');
+  renderChapters();
+  loadChapter(bookIdx, 0);
+}
+
+// ── Chapters ──────────────────────────────────────────────────────────────────
+function renderChapters() {
+  const panel = $('chapters-panel');
+  const book = bibleData[currentBookIdx];
+  panel.innerHTML = `<div class="ch-book-header">${esc(KO_BOOKS[currentBookIdx] || book.name)}</div><div class="chapter-grid"></div>`;
+  const grid = panel.querySelector('.chapter-grid');
+  book.chapters.forEach((_, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'ch-btn' + (idx === currentChapterIdx ? ' active' : '');
+    btn.textContent = idx + 1;
+    btn.addEventListener('click', () => {
+      currentChapterIdx = idx;
+      loadChapter(currentBookIdx, idx);
+      document.querySelectorAll('.ch-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+    });
+    grid.appendChild(btn);
+  });
+}
+
+// ── Chapter content ───────────────────────────────────────────────────────────
+function loadChapter(bookIdx, chapterIdx) {
+  currentBookIdx = bookIdx;
+  currentChapterIdx = chapterIdx;
+  showPanel('chapter');
+
+  document.querySelectorAll('.ch-btn').forEach((b, i) => b.classList.toggle('active', i === chapterIdx));
+
+  const book = bibleData[bookIdx];
+  const verses = book.chapters[chapterIdx];
+  const area = $('content-area');
+  area.innerHTML = '';
+
+  const title = document.createElement('div');
+  title.className = 'chapter-title';
+  title.textContent = `${KO_BOOKS[bookIdx] || book.name} ${chapterIdx + 1}장`;
+  area.appendChild(title);
+
+  const enChapter = englishData.length && englishData[bookIdx]?.chapters[chapterIdx];
+  verses.forEach((text, vIdx) => {
+    const row = document.createElement('div');
+    row.className = 'verse-item';
+    row.dataset.verse = vIdx + 1;
+    const enSpan = (enChapter && enChapter[vIdx])
+      ? `<span class="verse-en">${esc(enChapter[vIdx])}</span>` : '';
+    row.innerHTML = `<span class="verse-num">${vIdx + 1}</span><span class="verse-text" style="font-size:${fontSize}rem">${esc(text)}${enSpan}</span>`;
+    area.appendChild(row);
+  });
+  area.scrollTop = 0;
+
+  $('current-ref').textContent = `${KO_BOOKS[bookIdx] || book.name} ${chapterIdx + 1}장`;
+}
+
+// ── Navigation ────────────────────────────────────────────────────────────────
+$('prev-ch').addEventListener('click', () => {
+  if (currentChapterIdx > 0) {
+    currentChapterIdx--;
+    renderChapters();
+    loadChapter(currentBookIdx, currentChapterIdx);
+  } else if (currentBookIdx > 0) {
+    const prevBook = currentBookIdx - 1;
+    const lastChapter = bibleData[prevBook].chapters.length - 1;
+    currentBookIdx = prevBook;
+    currentChapterIdx = lastChapter;
+    document.querySelectorAll('.book-item').forEach(el =>
+      el.classList.toggle('active', parseInt(el.dataset.idx) === currentBookIdx)
+    );
+    renderChapters();
+    loadChapter(currentBookIdx, currentChapterIdx);
+  }
+});
+
+$('next-ch').addEventListener('click', () => {
+  const bookChapters = bibleData[currentBookIdx].chapters.length;
+  if (currentChapterIdx < bookChapters - 1) {
+    currentChapterIdx++;
+    renderChapters();
+    loadChapter(currentBookIdx, currentChapterIdx);
+  } else if (currentBookIdx < bibleData.length - 1) {
+    currentBookIdx++;
+    currentChapterIdx = 0;
+    document.querySelectorAll('.book-item').forEach(el =>
+      el.classList.toggle('active', parseInt(el.dataset.idx) === currentBookIdx)
+    );
+    renderChapters();
+    loadChapter(currentBookIdx, currentChapterIdx);
+  }
+});
+
+// ── Search ────────────────────────────────────────────────────────────────────
+const PAGE_SIZE = 50;
+let searchMatches = [];
+let searchQuery = '';
+let searchPage = 0;
+
+$('search-btn').addEventListener('click', doSearch);
+$('search-box').addEventListener('keyup', e => { if (e.key === 'Enter' && !e.isComposing) doSearch(); });
+$('pg-prev').addEventListener('click', () => { searchPage--; renderSearchPage(); });
+$('pg-next').addEventListener('click', () => { searchPage++; renderSearchPage(); });
+
+function doSearch() {
+  const q = $('search-box').value.trim();
+  if (!q) return;
+  showPanel('search');
+  searchQuery = q;
+  searchPage = 0;
+  const ql = q.toLowerCase();
+  searchMatches = searchIndex.filter(v => v.text.includes(q) || v.enText.toLowerCase().includes(ql));
+
+  if (!searchMatches.length) {
+    $('search-results').innerHTML = `<div class="no-results">"${esc(q)}"에 대한 검색 결과가 없습니다.</div>`;
+    $('search-pagination').style.display = 'none';
+    return;
+  }
+  renderSearchPage();
+}
+
+function renderSearchPage() {
+  const total = searchMatches.length;
+  const totalPages = Math.ceil(total / PAGE_SIZE);
+  searchPage = Math.max(0, Math.min(searchPage, totalPages - 1));
+
+  const start = searchPage * PAGE_SIZE;
+  const shown = searchMatches.slice(start, start + PAGE_SIZE);
+  const re = new RegExp(escRe(searchQuery), 'g');
+  const res = $('search-results');
+
+  res.innerHTML = `<div class="search-header">"${esc(searchQuery)}" 검색 결과 — 총 ${total}개</div>`;
+  res.scrollTop = 0;
+
+  shown.forEach(v => {
+    const item = document.createElement('div');
+    item.className = 'result-item';
+    const ref = `${v.bookName} ${v.chapterIdx + 1}:${v.verseIdx + 1}`;
+    const highlighted = esc(v.text).replace(re, m => `<mark>${m}</mark>`);
+    const enText = englishData.length && englishData[v.bookIdx]?.chapters[v.chapterIdx]?.[v.verseIdx];
+    const reEn = new RegExp(escRe(searchQuery.toLowerCase()), 'gi');
+    const enSpan = enText ? `<span class="verse-en">${esc(enText).replace(reEn, m => `<mark>${m}</mark>`)}</span>` : '';
+    item.innerHTML = `<div class="result-ref">${esc(ref)}</div><div class="result-text">${highlighted}${enSpan}</div>`;
+    item.addEventListener('click', () => {
+      currentBookIdx = v.bookIdx;
+      currentChapterIdx = v.chapterIdx;
+      document.querySelectorAll('.book-item').forEach(el =>
+        el.classList.toggle('active', parseInt(el.dataset.idx) === v.bookIdx)
+      );
+      renderChapters();
+      loadChapter(v.bookIdx, v.chapterIdx);
+      setTimeout(() => {
+        const el = document.querySelector(`.verse-item[data-verse="${v.verseIdx + 1}"]`);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 100);
+    });
+    res.appendChild(item);
+  });
+
+  $('pg-info').textContent = `${searchPage + 1} / ${totalPages} 페이지`;
+  $('pg-prev').disabled = searchPage === 0;
+  $('pg-next').disabled = searchPage >= totalPages - 1;
+  $('search-pagination').style.display = 'flex';
+}
+
+// ── Tabs / Panels ─────────────────────────────────────────────────────────────
+function showTab(t) {
+  $('tab-books').classList.toggle('active', t === 'books');
+  $('tab-chapters').classList.toggle('active', t === 'chapters');
+  $('books-panel').style.display = t === 'books' ? 'block' : 'none';
+  $('chapters-panel').style.display = t === 'chapters' ? 'block' : 'none';
+}
+function showPanel(p) {
+  $('chapter-panel').style.display = p === 'chapter' ? 'flex' : 'none';
+  $('search-panel').style.display = p === 'search' ? 'flex' : 'none';
+}
+$('tab-books').addEventListener('click', () => showTab('books'));
+$('tab-chapters').addEventListener('click', () => showTab('chapters'));
+
+// ── Font size ─────────────────────────────────────────────────────────────────
+$('font-up').addEventListener('click', () => {
+  fontSize = parseFloat(Math.min(fontSize + 0.1, 1.7).toFixed(1));
+  localStorage.setItem('fontSize', fontSize);
+  applyFont();
+});
+$('font-down').addEventListener('click', () => {
+  fontSize = parseFloat(Math.max(fontSize - 0.1, 0.8).toFixed(1));
+  localStorage.setItem('fontSize', fontSize);
+  applyFont();
+});
+function applyFont() {
+  document.querySelectorAll('.verse-text').forEach(el => el.style.fontSize = fontSize + 'rem');
+  $('version-label').textContent = `개역한글 (${fontSize.toFixed(1)})`;
+}
+
+// ── Reset ─────────────────────────────────────────────────────────────────────
+$('reset-btn').addEventListener('click', async () => {
+  if (!confirm('저장된 성경 데이터를 삭제하고 다시 다운로드하시겠습니까?')) return;
+  await dbClear();
+  location.reload();
+});
+
+// ── Utils ─────────────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+main();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'));
+}
+</script>
+</body>
+</html>
